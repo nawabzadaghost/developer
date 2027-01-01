@@ -27,8 +27,6 @@ const formatCategory = (category, cmds) => {
     return `\n\n*\`${category.toUpperCase()} COMMANDS\`*
 *╭┉┉┉┉┉┉┉┉┉┉┉┉┉┉┉┉━┈⍟*
 ${validCmds.map(c => `*┋*  ._\`${c.pattern}\`_`).join('\n')}
-*┋*
-*┇*
 *╰┉┉┉┉┉┉┉┉┉┉┉┉┉┉┉━┈┈⍟*`;
 };
 
