@@ -24,9 +24,12 @@ const formatCategory = (category, cmds) => {
 
     if (!validCmds.length) return '';
 
-    return `\n\n*╭━━〔 🔴 ${category.toUpperCase()} 〕*
-${validCmds.map(c => `*┃ ⬡ ${c.pattern}*`).join('\n')}
-*╰━━━━━━━━━━━━━━*`;
+    return `\n\n*\`${category.toUpperCase()} COMMANDS\`*
+*╭┉┉┉┉┉┉┉┉┉┉┉┉┉┉┉┉━┈⍟*
+${validCmds.map(c => `*┋*  ._\`${c.pattern}\`_`).join('\n')}
+*┋*
+*┇*
+*╰┉┉┉┉┉┉┉┉┉┉┉┉┉┉┉━┈┈⍟*`;
 };
 
 // ==========================================

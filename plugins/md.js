@@ -1,7 +1,7 @@
 const { cmd } = require('../command');
 
 cmd({
-    pattern: "Hamid",
+    pattern: "qadeer",
     alias: ["md", "mdvideo", "botvideo", "deployvideo"],
     desc: "ꜱᴀʙqɪ-ᴍᴅ bot deploy video command",
     react: "🎥",
