@@ -1,0 +1,32 @@
+const config = require('../config');
+const { cmd } = require('../command');
+
+// Link badalna ho to sirf ye line badlein
+const BOT_LINK = 'https://sabqimd.vercel.app';
+
+cmd({
+    pattern: "repo",
+    alias: ["sc", "script"],
+    use: '.repo',
+    desc: "Bot ka naam aur link",
+    category: "main",
+    react: "📦",
+    filename: __filename
+},
+async (conn, mek, m, { from, reply, userConfig }) => {
+    try {
+        const botName = userConfig?.BOT_NAME || config.BOT_NAME || 'SABQI-MD';
+        const ownerName = userConfig?.OWNER_NAME || config.OWNER_NAME || 'ᴀᴅᴇᴇʟ ꜱᴀʙqɪ';
+
+        const text = `*╭┈───〔 ${botName} 〕┈───⊷*
+*├▢ 🤖 Bot:* ${botName}
+*├▢ 👑 Owner:* ${ownerName}
+*├▢ 🔗 Link:* ${BOT_LINK}
+*╰───────────────────⊷*`;
+
+        await conn.sendMessage(from, { text }, { quoted: mek });
+    } catch (e) {
+        console.error('REPO COMMAND ERROR:', e);
+        return reply(`❌ ${e.message}`);
+    }
+});
