@@ -17,17 +17,71 @@ const BOT_IMAGE = "https://i.ibb.co/GfQmJmjb/5277d0994d2a.jpg";
 // CATEGORY FORMAT
 // ==========================================
 
-const formatCategory = (category, cmds) => {
-    const validCmds = cmds.filter(
-        c => c.pattern && c.pattern.trim() !== ''
-    );
+// WhatsApp ek message mein bohat zyada formatting nahi dikhata,
+// is liye har message mein itni hi commands jati hain.
+const MAX_PER_MESSAGE = 150;
 
-    if (!validCmds.length) return '';
+const categoryName = (raw) => {
+    const name = String(raw || '')
+        .replace(/[^a-z0-9 ]/gi, '')
+        .trim()
+        .toLowerCase();
+    if (name === 'setting') return 'settings';
+    return name || 'misc';
+};
 
-    return `\n\n*\`${category.toUpperCase()} COMMANDS\`*
+// { category => [unique commands] }
+const getCategories = (list) => {
+    const map = new Map();
+    const seen = new Set();
+
+    for (const c of list) {
+        const pattern = typeof c.pattern === 'string' ? c.pattern.trim() : '';
+        if (!pattern || seen.has(pattern)) continue;
+        seen.add(pattern);
+
+        const key = categoryName(c.category);
+        if (!map.has(key)) map.set(key, []);
+        map.get(key).push(pattern);
+    }
+
+    return map;
+};
+
+// Purana style: har category apne box mein
+const buildChunks = (entries, prefix) => {
+    const chunks = [];
+    let blocks = [];
+    let count = 0;
+
+    const flush = () => {
+        if (blocks.length) chunks.push(blocks.join('\n\n'));
+        blocks = [];
+        count = 0;
+    };
+
+    for (const [name, patterns] of entries) {
+        // choti category ko do messages mein na toro
+        if (patterns.length <= MAX_PER_MESSAGE && count + patterns.length > MAX_PER_MESSAGE) flush();
+
+        for (let i = 0; i < patterns.length;) {
+            if (count >= MAX_PER_MESSAGE) flush();
+
+            const part = patterns.slice(i, i + MAX_PER_MESSAGE - count);
+            const lines = part.map(p => `*┋*  ${prefix}_\`${p}\`_`).join('\n');
+
+            blocks.push(`*\`${name.toUpperCase()} COMMANDS\`*
 *╭┉┉┉┉┉┉┉┉┉┉┉┉┉┉┉┉━┈⍟*
-${validCmds.map(c => `*┋*  ._\`${c.pattern}\`_`).join('\n')}
-*╰┉┉┉┉┉┉┉┉┉┉┉┉┉┉┉━┈┈⍟*`;
+${lines}
+*╰┉┉┉┉┉┉┉┉┉┉┉┉┉┉┉━┈┈⍟*`);
+
+            i += part.length;
+            count += part.length;
+        }
+    }
+
+    flush();
+    return chunks;
 };
 
 // ==========================================
@@ -244,41 +298,23 @@ async (conn, mek, m, {
 
 cmd({
     pattern: "menu",
-    alias: ["m", "help", "allmenu", "fullmenu"],
-    use: '.menu',
+    alias: ["m", "help", "h", "list", "listcmd", "commands", "allmenu", "fullmenu"],
+    use: '.menu | .menu <category>',
     desc: "Show all bot commands",
     category: "main",
     react: "🔴",
     filename: __filename
 },
 async (conn, mek, m, {
-    from, reply, userConfig
+    from, reply, userConfig, args
 }) => {
     try {
         await conn.sendPresenceUpdate('composing', from);
 
-        const allCommands = Object.values(commands);
-        const totalCommands = allCommands.length;
-
-        const categories = [
-            ...new Set(allCommands.map(c => c.category))
-        ].filter(cat =>
-            typeof cat === 'string' &&
-            cat.trim() !== '' &&
-            cat !== 'undefined'
-        );
-
-        let menuSections = '';
-
-        for (const category of categories) {
-            const categoryCommands = allCommands.filter(
-                c => c.category === category &&
-                c.pattern &&
-                c.pattern.trim() !== ''
-            );
-
-            menuSections += formatCategory(category, categoryCommands);
-        }
+        const categories = getCategories(Object.values(commands));
+        const names = [...categories.keys()];
+        const totalCommands = [...categories.values()]
+            .reduce((sum, list) => sum + list.length, 0);
 
         // BOT SETTINGS
 
@@ -300,6 +336,31 @@ async (conn, mek, m, {
         const DESCRIPTION =
             userConfig?.DESCRIPTION || config.DESCRIPTION || "";
 
+        // .menu = poora menu, .menu fun = sirf ek category
+
+        const choice = (args || []).join(' ').trim().toLowerCase();
+
+        const sendChunks = async (chunks) => {
+            for (const text of chunks) {
+                await conn.sendMessage(from, { text }, { quoted: mek });
+                await new Promise(resolve => setTimeout(resolve, 800));
+            }
+        };
+
+        if (choice && choice !== 'all') {
+            const name = categoryName(choice);
+
+            if (!categories.has(name)) {
+                return reply(`❌ Ye category nahi mili. *${PREFIX}menu* likhein.`);
+            }
+
+            return await sendChunks(
+                buildChunks([[name, categories.get(name)]], PREFIX)
+            );
+        }
+
+        const [firstChunk = '', ...restChunks] = buildChunks([...categories], PREFIX);
+
         // MENU DESIGN
 
         const dec = `*╭┈───〔 ${BOT_NAME} 〕┈───⊷*
@@ -309,9 +370,12 @@ async (conn, mek, m, {
 *├▢ 📦 Prefix:* ${PREFIX}
 *├▢ ⚙️ Mode:* ${MODE}
 *├▢ 🏷️ Version:* ${VERSION}
-*╰───────────────────⊷*${menuSections}
+*╰───────────────────⊷*
 
-*╭───────────────*
+${firstChunk}`;
+
+        // DESCRIPTION aakhri message ke neeche
+        const footer = `*╭───────────────*
 *┃ 🔴 SABQI-MD*
 *┃ Fast • Reliable • Powerful*
 *╰───────────────*
@@ -374,6 +438,23 @@ ${DESCRIPTION}`;
                 text: dec + '\n\n⚠️ Menu image could not be loaded.',
                 contextInfo: { mentionedJid: [m.sender] }
             }, { quoted: mek });
+        }
+
+        // BAQI MENU
+
+        await sendChunks([...restChunks, footer]);
+
+        // MENU AUDIO (.setaudio wali)
+
+        if (userConfig?.MENU_AUDIO) {
+            try {
+                await conn.sendMessage(from, {
+                    audio: { url: userConfig.MENU_AUDIO },
+                    mimetype: 'audio/mpeg'
+                }, { quoted: mek });
+            } catch (err) {
+                console.error('MENU AUDIO ERROR:', err.message);
+            }
         }
 
         // AUTO UNFOLLOW - PRESERVED
