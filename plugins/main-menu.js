@@ -17,10 +17,6 @@ const BOT_IMAGE = "https://i.ibb.co/GfQmJmjb/5277d0994d2a.jpg";
 // CATEGORY FORMAT
 // ==========================================
 
-// WhatsApp ek message mein bohat zyada formatting nahi dikhata,
-// is liye har message mein itni hi commands jati hain.
-const MAX_PER_MESSAGE = 150;
-
 const categoryName = (raw) => {
     const name = String(raw || '')
         .replace(/[^a-z0-9 ]/gi, '')
@@ -48,41 +44,12 @@ const getCategories = (list) => {
     return map;
 };
 
-// Purana style: har category apne box mein
-const buildChunks = (entries, prefix) => {
-    const chunks = [];
-    let blocks = [];
-    let count = 0;
-
-    const flush = () => {
-        if (blocks.length) chunks.push(blocks.join('\n\n'));
-        blocks = [];
-        count = 0;
-    };
-
-    for (const [name, patterns] of entries) {
-        // choti category ko do messages mein na toro
-        if (patterns.length <= MAX_PER_MESSAGE && count + patterns.length > MAX_PER_MESSAGE) flush();
-
-        for (let i = 0; i < patterns.length;) {
-            if (count >= MAX_PER_MESSAGE) flush();
-
-            const part = patterns.slice(i, i + MAX_PER_MESSAGE - count);
-            const lines = part.map(p => `*┋*  ${prefix}_\`${p}\`_`).join('\n');
-
-            blocks.push(`*\`${name.toUpperCase()} COMMANDS\`*
-*╭┉┉┉┉┉┉┉┉┉┉┉┉┉┉┉┉━┈⍟*
-${lines}
-*╰┉┉┉┉┉┉┉┉┉┉┉┉┉┉┉━┈┈⍟*`);
-
-            i += part.length;
-            count += part.length;
-        }
-    }
-
-    flush();
-    return chunks;
-};
+// WhatsApp ek message mein lagbhag 1000 formatting hi dikhata hai,
+// is liye har command par sirf ek (`cmd` wali grey) formatting hai.
+const categoryBlock = (name, patterns, prefix) => `*\`${name.toUpperCase()} COMMANDS\`*
+╭┉┉┉┉┉┉┉┉┉┉┉┉┉┉┉┉━┈⍟
+${patterns.map(p => `┋  ${prefix}\`${p}\``).join('\n')}
+╰┉┉┉┉┉┉┉┉┉┉┉┉┉┉┉━┈┈⍟`;
 
 // ==========================================
 // IMAGEKIT
@@ -340,13 +307,6 @@ async (conn, mek, m, {
 
         const choice = (args || []).join(' ').trim().toLowerCase();
 
-        const sendChunks = async (chunks) => {
-            for (const text of chunks) {
-                await conn.sendMessage(from, { text }, { quoted: mek });
-                await new Promise(resolve => setTimeout(resolve, 800));
-            }
-        };
-
         if (choice && choice !== 'all') {
             const name = categoryName(choice);
 
@@ -354,12 +314,12 @@ async (conn, mek, m, {
                 return reply(`❌ Ye category nahi mili. *${PREFIX}menu* likhein.`);
             }
 
-            return await sendChunks(
-                buildChunks([[name, categories.get(name)]], PREFIX)
-            );
+            return reply(categoryBlock(name, categories.get(name), PREFIX));
         }
 
-        const [firstChunk = '', ...restChunks] = buildChunks([...categories], PREFIX);
+        const menuSections = [...categories]
+            .map(([name, list]) => categoryBlock(name, list, PREFIX))
+            .join('\n\n');
 
         // MENU DESIGN
 
@@ -372,10 +332,9 @@ async (conn, mek, m, {
 *├▢ 🏷️ Version:* ${VERSION}
 *╰───────────────────⊷*
 
-${firstChunk}`;
+${menuSections}
 
-        // DESCRIPTION aakhri message ke neeche
-        const footer = `*╭───────────────*
+*╭───────────────*
 *┃ 🔴 SABQI-MD*
 *┃ Fast • Reliable • Powerful*
 *╰───────────────*
@@ -439,10 +398,6 @@ ${DESCRIPTION}`;
                 contextInfo: { mentionedJid: [m.sender] }
             }, { quoted: mek });
         }
-
-        // BAQI MENU
-
-        await sendChunks([...restChunks, footer]);
 
         // MENU AUDIO (.setaudio wali)
 
