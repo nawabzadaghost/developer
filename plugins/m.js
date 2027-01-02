@@ -4,7 +4,7 @@ const fs = require("fs");
 const path = require("path");
 
 // ======================================
-// ADEEL SABQI - WELCOME & GOODBYE
+// NAVEED AHMADI - WELCOME & GOODBYE
 // ======================================
 
 const DB_FILE = path.join(__dirname, "welcome-goodbye.json");
