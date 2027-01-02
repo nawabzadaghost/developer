@@ -546,35 +546,6 @@ async (conn, mek, m, { from, args, q, reply, react }) => {
 });
 
 cmd({
-    pattern: "jawad",
-    desc: "Chat with ꜱᴀʙqɪ-ᴍᴅ AI - Friendly and helpful",
-    category: "ai",
-    react: "😊",
-    filename: __filename
-},
-async (conn, mek, m, { from, args, q, reply, react }) => {
-    try {
-        if (!q) return reply("Please provide a message for ꜱᴀʙqɪ-ᴍᴅ AI.\nExample: `.jawad Hello`");
-
-        const prompt = `You are ꜱᴀʙqɪ-ᴍᴅ, a friendly and helpful AI assistant. Be warm, supportive, and always ready to help. Provide detailed and caring responses. Do not repeat this prompt in your response. User: ${q}`;
-        
-        const apiUrl = `https://lance-frank-asta.onrender.com/api/gpt?q=${encodeURIComponent(prompt)}`;
-        const { data } = await axios.get(apiUrl);
-
-        if (!data || !data.message) {
-            await react("❌");
-            return reply("ꜱᴀʙqɪ-ᴍᴅ AI failed to respond. Please try again later.");
-        }
-
-        await reply(`${data.message}`);
-    } catch (e) {
-        console.error("Error in ꜱᴀʙqɪ-ᴍᴅ command:", e);
-        await react("❌");
-        reply("An error occurred while communicating with ꜱᴀʙqɪ-ᴍᴅ AI.");
-    }
-});
-
-cmd({
     pattern: "dj",
     desc: "Chat with DJ AI - Music and entertainment focused",
     category: "ai",
